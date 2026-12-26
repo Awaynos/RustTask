@@ -129,6 +129,38 @@ impl DiskInfo {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct NetInfo {
+    pub name: String,
+    pub rx_bps: f64,
+    pub tx_bps: f64,
+    pub total_rx: u64,
+    pub total_tx: u64,
+    pub mac: String,
+    pub ipv4: Vec<String>,
+    pub ipv6: Vec<String>,
+    pub link_speed_bps: Option<u64>,
+    pub is_wifi: bool,
+    pub connected: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct GpuInfo {
+    pub index: usize,
+    pub name: String,
+    pub vendor: String,
+    pub usage: Option<f32>,
+    pub mem_used: Option<u64>,
+    pub mem_total: Option<u64>,
+    pub pci: String,
+}
+
+impl GpuInfo {
+    pub fn title_ru(&self) -> String {
+        format!("Графический процессор {}", self.index)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub procs: Vec<ProcInfo>,
     pub cpu_total: f32,
@@ -146,6 +178,8 @@ pub struct Snapshot {
     pub perf: PerfInfo,
     pub uptime: u64,
     pub disks: Vec<DiskInfo>,
+    pub nets: Vec<NetInfo>,
+    pub gpus: Vec<GpuInfo>,
     pub total_procs: usize,
     pub total_threads: u32,
     pub total_handles: u32,
@@ -162,11 +196,22 @@ impl Snapshot {
         }
     }
 
+    pub fn gpu_usage_max(&self) -> f32 {
+        self.gpus
+            .iter()
+            .filter_map(|g| g.usage)
+            .fold(0.0f32, f32::max)
+    }
+
     pub fn disk_total_bps(&self) -> u64 {
         self.disks
             .iter()
             .map(|d| d.read_bps.saturating_add(d.write_bps))
             .sum()
+    }
+
+    pub fn net_total_bps(&self) -> f64 {
+        self.nets.iter().map(|n| n.rx_bps + n.tx_bps).sum()
     }
 
     pub fn process_by_pid(&self, pid: u32) -> Option<&ProcInfo> {
@@ -202,4 +247,9 @@ pub struct History {
     pub disk_r: Vec<Vec<u64>>,
     pub disk_w: Vec<Vec<u64>>,
     pub disk_total: Vec<u64>,
+    pub net_rx: Vec<Vec<f64>>,
+    pub net_tx: Vec<Vec<f64>>,
+    pub net_total: Vec<f64>,
+    pub gpu_usage: Vec<Vec<f32>>,
+    pub gpu_mem: Vec<Vec<u64>>,
 }
