@@ -8,3 +8,7 @@ license = "MIT"
 [[bin]]
 name = "RustTask"
 path = "src/main.rs"
+
+[dependencies]
+egui = "0.34"
+egui_software_backend = { version = "0.0.3", features = ["rayon"] }
