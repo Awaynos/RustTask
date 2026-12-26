@@ -102,6 +102,33 @@ pub struct PerfInfo {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct DiskInfo {
+    pub index: usize,
+    pub mount: String,
+    pub letter: String,
+    pub label: String,
+    pub fs: String,
+    pub kind: String,
+    pub total: u64,
+    pub avail: u64,
+    pub read_bps: u64,
+    pub write_bps: u64,
+    pub active_pct: Option<f32>,
+    pub avg_response_ms: Option<f32>,
+    pub is_system: bool,
+}
+
+impl DiskInfo {
+    pub fn title_ru(&self) -> String {
+        format!("Диск {} ({})", self.index, self.letter)
+    }
+
+    pub fn used(&self) -> u64 {
+        self.total.saturating_sub(self.avail)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub procs: Vec<ProcInfo>,
     pub cpu_total: f32,
@@ -118,6 +145,7 @@ pub struct Snapshot {
     pub swap_used: u64,
     pub perf: PerfInfo,
     pub uptime: u64,
+    pub disks: Vec<DiskInfo>,
     pub total_procs: usize,
     pub total_threads: u32,
     pub total_handles: u32,
@@ -132,6 +160,13 @@ impl Snapshot {
         } else {
             self.mem_used as f32 * 100.0 / self.mem_total as f32
         }
+    }
+
+    pub fn disk_total_bps(&self) -> u64 {
+        self.disks
+            .iter()
+            .map(|d| d.read_bps.saturating_add(d.write_bps))
+            .sum()
     }
 
     pub fn process_by_pid(&self, pid: u32) -> Option<&ProcInfo> {
@@ -164,4 +199,7 @@ pub struct History {
     pub mem_used: Vec<u64>,
     pub mem_commit: Vec<u64>,
     pub mem_avail: Vec<u64>,
+    pub disk_r: Vec<Vec<u64>>,
+    pub disk_w: Vec<Vec<u64>>,
+    pub disk_total: Vec<u64>,
 }
