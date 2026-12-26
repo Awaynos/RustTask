@@ -161,6 +161,60 @@ impl GpuInfo {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct SessionInfo {
+    pub session_id: u32,
+    pub user: String,
+    pub domain: String,
+    pub state: String,
+    pub active: bool,
+}
+
+impl SessionInfo {
+    pub fn full_name(&self) -> String {
+        if self.domain.is_empty() {
+            self.user.clone()
+        } else {
+            format!("{}\\{}", self.domain, self.user)
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ServiceEntry {
+    pub name: String,
+    pub display_name: String,
+    pub description: String,
+    pub status: u32,
+    pub pid: u32,
+    pub state_text: String,
+    pub can_stop: bool,
+    pub can_start: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct StartupEntry {
+    pub name: String,
+    pub command: String,
+    pub exe: Option<String>,
+    pub publisher: String,
+    pub scope: String,
+    pub enabled: bool,
+    pub kind: String,
+    pub hive: u8,
+    pub approved_subkey: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AppHistEntry {
+    pub name: String,
+    pub exe: String,
+    pub cpu_time_ms: u64,
+    pub peak_memory: u64,
+    pub last_memory: u64,
+    pub processes: usize,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub procs: Vec<ProcInfo>,
     pub cpu_total: f32,
@@ -180,6 +234,7 @@ pub struct Snapshot {
     pub disks: Vec<DiskInfo>,
     pub nets: Vec<NetInfo>,
     pub gpus: Vec<GpuInfo>,
+    pub sessions: Vec<SessionInfo>,
     pub total_procs: usize,
     pub total_threads: u32,
     pub total_handles: u32,
@@ -233,6 +288,12 @@ impl Snapshot {
         out
     }
 
+    pub fn services_hint_for_pid(&self, pid: u32) -> Option<&str> {
+        self.procs
+            .iter()
+            .find(|p| p.pid == pid)
+            .and_then(|p| p.service_hint.as_deref())
+    }
 }
 
 pub const HISTORY_LEN: usize = 60;
