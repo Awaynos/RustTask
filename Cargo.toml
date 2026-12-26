@@ -1,0 +1,10 @@
+[package]
+name = "rusttask"
+version = "0.0.1"
+edition = "2021"
+description = "RustTask | Диспетчер задач Windows 11 на Rust с программным рендерингом"
+license = "MIT"
+
+[[bin]]
+name = "RustTask"
+path = "src/main.rs"
