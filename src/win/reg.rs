@@ -1,9 +1,6 @@
 use super::util::wide;
-use windows_sys::Win32::Foundation::{ERROR_SUCCESS, WIN32_ERROR};
-use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegEnumValueW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, REG_EXPAND_SZ, REG_SZ,
-    RRF_RT_REG_BINARY, RRF_RT_REG_DWORD,
-};
+use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD};
 
 pub(super) fn hive_root(hive: u8) -> HKEY {
     if hive == 1 {
