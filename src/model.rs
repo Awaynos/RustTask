@@ -89,3 +89,79 @@ impl ProcInfo {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct PerfInfo {
+    pub commit_total: u64,
+    pub commit_limit: u64,
+    pub cache: u64,
+    pub paged_pool: u64,
+    pub nonpaged_pool: u64,
+    pub handles: u32,
+    pub processes: u32,
+    pub threads: u32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Snapshot {
+    pub procs: Vec<ProcInfo>,
+    pub cpu_total: f32,
+    pub cpu_cores: Vec<f32>,
+    pub cpu_brand: String,
+    pub cpu_freq_mhz: u64,
+    pub cpu_base_mhz: u64,
+    pub cores_physical: usize,
+    pub cores_logical: usize,
+    pub mem_total: u64,
+    pub mem_used: u64,
+    pub mem_avail: u64,
+    pub swap_total: u64,
+    pub swap_used: u64,
+    pub perf: PerfInfo,
+    pub uptime: u64,
+    pub total_procs: usize,
+    pub total_threads: u32,
+    pub total_handles: u32,
+    pub is_admin: bool,
+    pub sample_ms: u64,
+}
+
+impl Snapshot {
+    pub fn mem_pct(&self) -> f32 {
+        if self.mem_total == 0 {
+            0.0
+        } else {
+            self.mem_used as f32 * 100.0 / self.mem_total as f32
+        }
+    }
+
+    pub fn process_by_pid(&self, pid: u32) -> Option<&ProcInfo> {
+        self.procs.iter().find(|p| p.pid == pid)
+    }
+
+    pub fn descendants(&self, pid: u32) -> Vec<u32> {
+        let mut out = vec![pid];
+        let mut i = 0;
+        while i < out.len() {
+            let parent = out[i];
+            for p in &self.procs {
+                if p.parent_pid == Some(parent) && !out.contains(&p.pid) {
+                    out.push(p.pid);
+                }
+            }
+            i += 1;
+        }
+        out
+    }
+
+}
+
+pub const HISTORY_LEN: usize = 60;
+
+#[derive(Clone, Debug, Default)]
+pub struct History {
+    pub cpu_total: Vec<f32>,
+    pub cpu_cores: Vec<Vec<f32>>,
+    pub mem_used: Vec<u64>,
+    pub mem_commit: Vec<u64>,
+    pub mem_avail: Vec<u64>,
+}
