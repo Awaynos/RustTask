@@ -2,7 +2,7 @@ use super::util::wide;
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, WIN32_ERROR};
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegEnumValueW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, REG_EXPAND_SZ, REG_SZ,
-    RRF_RT_REG_DWORD,
+    RRF_RT_REG_BINARY, RRF_RT_REG_DWORD,
 };
 
 pub(super) fn hive_root(hive: u8) -> HKEY {
@@ -42,6 +42,22 @@ pub(super) fn reg_get_dword(root: HKEY, subkey: &str, value: &str) -> Option<u32
     } else {
         None
     }
+}
+
+pub(super) fn reg_get_binary(root: HKEY, subkey: &str, value: &str) -> Option<Vec<u8>> {
+    let sub = wide(subkey);
+    let val = wide(value);
+    let mut size: u32 = 0;
+    if unsafe { RegGetValueW(root, sub.as_ptr(), val.as_ptr(), RRF_RT_REG_BINARY, std::ptr::null_mut(), std::ptr::null_mut(), &mut size) } != ERROR_SUCCESS || size == 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; size as usize];
+    let mut size2 = size;
+    let rc = unsafe { RegGetValueW(root, sub.as_ptr(), val.as_ptr(), RRF_RT_REG_BINARY, std::ptr::null_mut(), buf.as_mut_ptr() as *mut _, &mut size2) };
+    if rc != ERROR_SUCCESS {
+        return None;
+    }
+    Some(buf)
 }
 
 pub(super) fn reg_enum_values(root: HKEY, subkey: &str) -> Vec<(String, String)> {
