@@ -1,3 +1,4 @@
+mod icon;
 mod process;
 mod reg;
 mod sessions;
@@ -6,6 +7,7 @@ mod system;
 mod util;
 mod version;
 
+pub use icon::extract_icon;
 pub use process::{open_file_location, set_efficiency, shell_execute, terminate_process};
 pub use sessions::enum_sessions;
 pub use sid::resolve_sid;
