@@ -64,7 +64,7 @@ fn efficiency_err(code: u32, enable: bool) -> String {
     match code {
         ERROR_ACCESS_DENIED => access_denied_err(),
         ERROR_INVALID_PARAMETER => "Процесс уже завершён.".into(),
-        n if enable => format!("Не удалось включить режим эфективности (код {}).", n),
+        n if enable => format!("Не удалось включить режим эффективности (код {}).", n),
         n => format!("Не удалось выключить режим эффективности (код {}).", n),
     }
 }
