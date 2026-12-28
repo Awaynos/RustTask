@@ -8,6 +8,7 @@ mod startup;
 mod system;
 mod util;
 mod version;
+mod window;
 
 pub use icon::extract_icon;
 pub use process::{open_file_location, set_efficiency, shell_execute, terminate_process};

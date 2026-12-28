@@ -1,0 +1,143 @@
+use super::util::from_wide_buf;
+use crate::model::WindowInfo;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicIsize, Ordering};
+use windows_sys::core::BOOL;
+use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows_sys::Win32::Graphics::Gdi::{RedrawWindow, RDW_FRAME, RDW_INVALIDATE, RDW_UPDATENOW};
+use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+use windows_sys::Win32::UI::Shell::ExtractIconExW;
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    CallWindowProcW, EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindowVisible, IsZoomed, PostMessageW, SendMessageW, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, GWLP_WNDPROC, GWL_EXSTYLE, GW_OWNER, HICON, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTRIGHT, HTTOP,
+    HTTOPLEFT, HTTOPRIGHT, HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG, ICON_SMALL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, WM_CLOSE, WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_SETICON, WNDPROC, WS_EX_TOOLWINDOW,
+};
+use std::os::windows::ffi::OsStrExt;
+
+#[link(name = "user32")]
+extern "system" {
+    fn ReleaseCapture() -> i32;
+}
+
+pub fn find_main_hwnd() -> isize {
+    struct Ctx {
+        pid: u32,
+        hwnd: isize,
+    }
+    unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let ctx = &mut *(lparam as *mut Ctx);
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != ctx.pid || IsWindowVisible(hwnd) == 0 {
+            return 1;
+        }
+        if !GetWindow(hwnd, GW_OWNER).is_null() || GetWindowTextLengthW(hwnd) <= 0 {
+            return 1;
+        }
+        ctx.hwnd = hwnd as isize;
+        0
+    }
+    let mut ctx = Ctx { pid: unsafe { GetCurrentProcessId() }, hwnd: 0 };
+    unsafe {
+        EnumWindows(Some(cb), &mut ctx as *mut Ctx as LPARAM);
+    }
+    ctx.hwnd
+}
+
+pub fn set_dark_titlebar(hwnd: isize, dark: bool) {
+    if hwnd == 0 {
+        return;
+    }
+    let flag: BOOL = if dark { 1 } else { 0 };
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd as HWND,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+            &flag as *const BOOL as *const _,
+            std::mem::size_of::<BOOL>() as u32,
+        );
+        SetWindowPos(
+            hwnd as HWND,
+            std::ptr::null_mut(),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
+        RedrawWindow(hwnd as HWND, std::ptr::null(), std::ptr::null_mut(), RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW);
+    }
+}
+
+pub fn set_window_icons(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let path: Vec<u16> = exe.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let mut big: HICON = std::ptr::null_mut();
+    let mut small: HICON = std::ptr::null_mut();
+    unsafe {
+        if ExtractIconExW(path.as_ptr(), 0, &mut big, &mut small, 1) == 0 {
+            return;
+        }
+        if !big.is_null() {
+            SendMessageW(hwnd as HWND, WM_SETICON, ICON_BIG as usize, big as isize);
+        }
+        if !small.is_null() {
+            SendMessageW(hwnd as HWND, WM_SETICON, ICON_SMALL as usize, small as isize);
+        }
+    }
+}
+
+pub fn is_maximized(hwnd: isize) -> bool {
+    hwnd != 0 && unsafe { IsZoomed(hwnd as HWND) } != 0
+}
+
+pub fn toggle_maximize(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    unsafe {
+        if IsZoomed(hwnd as HWND) != 0 {
+            ShowWindow(hwnd as HWND, SW_RESTORE);
+        } else {
+            ShowWindow(hwnd as HWND, SW_MAXIMIZE);
+        }
+    }
+}
+
+pub fn minimize_window(hwnd: isize) {
+    if hwnd != 0 {
+        unsafe {
+            ShowWindow(hwnd as HWND, SW_MINIMIZE);
+        }
+    }
+}
+
+pub fn close_window(hwnd: isize) {
+    if hwnd != 0 {
+        unsafe {
+            PostMessageW(hwnd as HWND, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
+pub fn is_window_active(hwnd: isize) -> bool {
+    hwnd != 0 && unsafe { GetForegroundWindow() == hwnd as HWND }
+}
+
+pub fn set_rounded_corners(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    let pref: u32 = 2;
+    unsafe {
+        DwmSetWindowAttribute(hwnd as HWND, 33, &pref as *const u32 as *const _, std::mem::size_of::<u32>() as u32);
+    }
+}
