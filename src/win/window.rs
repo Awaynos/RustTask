@@ -142,6 +142,80 @@ pub fn set_rounded_corners(hwnd: isize) {
     }
 }
 
+static OLD_PROC: AtomicIsize = AtomicIsize::new(0);
+
+unsafe extern "system" fn border_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> isize {
+    let old = OLD_PROC.load(Ordering::Relaxed);
+    if old == 0 {
+        return 0;
+    }
+    let prev: WNDPROC = std::mem::transmute(old);
+    let res = CallWindowProcW(prev, hwnd, msg, wparam, lparam);
+    if msg != WM_NCHITTEST || res != HTCLIENT as isize || IsZoomed(hwnd) != 0 || IsIconic(hwnd) != 0 {
+        return res;
+    }
+    let mut wr: RECT = std::mem::zeroed();
+    if GetWindowRect(hwnd, &mut wr) == 0 {
+        return res;
+    }
+    let x = (lparam & 0xFFFF) as i16 as i32;
+    let y = ((lparam >> 16) & 0xFFFF) as i16 as i32;
+    let b = 6i32;
+    let left = x - wr.left < b;
+    let right = wr.right - x < b;
+    let top = y - wr.top < b;
+    let bottom = wr.bottom - y < b;
+    if top && left {
+        return HTTOPLEFT as isize;
+    }
+    if top && right {
+        return HTTOPRIGHT as isize;
+    }
+    if bottom && left {
+        return HTBOTTOMLEFT as isize;
+    }
+    if bottom && right {
+        return HTBOTTOMRIGHT as isize;
+    }
+    if left {
+        return HTLEFT as isize;
+    }
+    if right {
+        return HTRIGHT as isize;
+    }
+    if top {
+        return HTTOP as isize;
+    }
+    if bottom {
+        return HTBOTTOM as isize;
+    }
+    res
+}
+
+pub fn install_border_resize(hwnd: isize) {
+    if hwnd == 0 || OLD_PROC.load(Ordering::Relaxed) != 0 {
+        return;
+    }
+    unsafe {
+        let old = GetWindowLongPtrW(hwnd as HWND, GWLP_WNDPROC);
+        if old == 0 {
+            return;
+        }
+        OLD_PROC.store(old, Ordering::Relaxed);
+        SetWindowLongPtrW(hwnd as HWND, GWLP_WNDPROC, border_proc as *const () as usize as isize);
+    }
+}
+
+pub fn begin_window_drag(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    unsafe {
+        ReleaseCapture();
+        SendMessageW(hwnd as HWND, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
+    }
+}
+
 pub fn set_always_on_top(hwnd: isize, on_top: bool) {
     if hwnd == 0 {
         return;

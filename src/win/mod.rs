@@ -19,6 +19,6 @@ pub use startup::{enum_startup, set_startup_enabled};
 pub use system::{cpu_base_mhz, expand_env, is_admin, memory_cache_bytes, perf_info, system_uses_light_theme};
 pub use version::file_version_info;
 pub use window::{
-    close_window, enum_visible_windows, find_main_hwnd, is_maximized, is_window_active, minimize_window, set_always_on_top, set_dark_titlebar,
-    set_rounded_corners, set_window_icons, toggle_maximize,
+    begin_window_drag, close_window, enum_visible_windows, find_main_hwnd, install_border_resize, is_maximized, is_window_active,
+    minimize_window, set_always_on_top, set_dark_titlebar, set_rounded_corners, set_window_icons, toggle_maximize,
 };
