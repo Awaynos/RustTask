@@ -115,6 +115,64 @@ pub fn enum_startup() -> Vec<StartupEntry> {
     out
 }
 
+pub fn set_startup_enabled(entry: &StartupEntry, enable: bool) -> Result<(), String> {
+    let root = hive_root(entry.hive);
+    let sub = wide(&format!(r"{}\{}", APPROVED_ROOT, entry.approved_subkey));
+    let value_name = if entry.kind == "Folder" {
+        Path::new(&entry.command)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| entry.name.clone())
+    } else {
+        entry.name.clone()
+    };
+    let value = wide(&value_name);
+    let mut data: Vec<u8> = Vec::with_capacity(12);
+    if enable {
+        data.extend_from_slice(&[0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    } else {
+        data.extend_from_slice(&[0x03, 0, 0, 0]);
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let ft = secs.saturating_add(11_644_473_600).saturating_mul(10_000_000);
+        data.extend_from_slice(&ft.to_le_bytes());
+    }
+    unsafe {
+        let mut hkey: HKEY = std::ptr::null_mut();
+        let mut disp: u32 = 0;
+        let rc = RegCreateKeyExW(
+            root,
+            sub.as_ptr(),
+            0,
+            std::ptr::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            std::ptr::null(),
+            &mut hkey,
+            &mut disp,
+        );
+        if rc != ERROR_SUCCESS {
+            return Err(access_err(&entry.name, rc));
+        }
+        let rc = RegSetValueExW(hkey, value.as_ptr(), 0, REG_BINARY, data.as_ptr(), data.len() as u32);
+        RegCloseKey(hkey);
+        if rc != ERROR_SUCCESS {
+            return Err(access_err(&entry.name, rc));
+        }
+    }
+    Ok(())
+}
+
+fn access_err(name: &str, code: u32) -> String {
+    if code == ERROR_ACCESS_DENIED {
+        ACCESS_DENIED_RU.into()
+    } else {
+        format!("Не удалось изменить автозагрузку «{}» (код {}).", name, code)
+    }
+}
+
 fn approved_enabled(hive: u8, subkey: &str, value: &str) -> bool {
     let path = format!(r"{}\{}", APPROVED_ROOT, subkey);
     match reg_get_binary(hive_root(hive), &path, value) {
