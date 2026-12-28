@@ -1,4 +1,5 @@
 mod icon;
+mod pdh;
 mod process;
 mod reg;
 mod services;
@@ -11,6 +12,7 @@ mod version;
 mod window;
 
 pub use icon::extract_icon;
+pub use pdh::DiskPerf;
 pub use process::{open_file_location, set_efficiency, shell_execute, terminate_process};
 pub use services::{enum_services, service_restart, service_start, service_stop};
 pub use sessions::enum_sessions;
