@@ -141,3 +141,66 @@ pub fn set_rounded_corners(hwnd: isize) {
         DwmSetWindowAttribute(hwnd as HWND, 33, &pref as *const u32 as *const _, std::mem::size_of::<u32>() as u32);
     }
 }
+
+pub fn set_always_on_top(hwnd: isize, on_top: bool) {
+    if hwnd == 0 {
+        return;
+    }
+    let after = if on_top { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    unsafe {
+        SetWindowPos(hwnd as HWND, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
+pub fn enum_visible_windows() -> HashMap<u32, WindowInfo> {
+    struct Ctx {
+        map: HashMap<u32, WindowInfo>,
+    }
+    unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let ctx = &mut *(lparam as *mut Ctx);
+        if IsWindowVisible(hwnd) == 0 || !GetWindow(hwnd, GW_OWNER).is_null() {
+            return 1;
+        }
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as usize;
+        if ex & WS_EX_TOOLWINDOW as usize != 0 {
+            return 1;
+        }
+        let len = GetWindowTextLengthW(hwnd);
+        if len <= 0 {
+            return 1;
+        }
+        let mut cloaked = 0u32;
+        let hr = DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED as u32,
+            &mut cloaked as *mut u32 as *mut _,
+            std::mem::size_of::<u32>() as u32,
+        );
+        if hr >= 0 && cloaked != 0 {
+            return 1;
+        }
+        let mut buf = vec![0u16; len as usize + 1];
+        let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        if n <= 0 {
+            return 1;
+        }
+        let title = from_wide_buf(&buf[..n as usize]);
+        let title = title.trim().to_string();
+        if title.is_empty() {
+            return 1;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == 0 {
+            return 1;
+        }
+        let hung = IsHungAppWindow(hwnd) != 0;
+        ctx.map.entry(pid).or_insert(WindowInfo { title, hung });
+        1
+    }
+    let mut ctx = Ctx { map: HashMap::new() };
+    unsafe {
+        EnumWindows(Some(cb), &mut ctx as *mut Ctx as LPARAM);
+    }
+    ctx.map
+}
