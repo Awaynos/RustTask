@@ -108,8 +108,8 @@ pub(super) fn read_nets(networks: Option<&Networks>, dt: f64) -> Vec<NetInfo> {
         out.push(NetInfo {
             rx_bps: rate_f(data.received(), dt),
             tx_bps: rate_f(data.transmitted(), dt),
-            total_rx: data.received(),
-            total_tx: data.transmitted(),
+            total_rx: data.total_received(),
+            total_tx: data.total_transmitted(),
             mac,
             ipv4: v4,
             ipv6: v6,
@@ -121,4 +121,39 @@ pub(super) fn read_nets(networks: Option<&Networks>, dt: f64) -> Vec<NetInfo> {
     }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out
+}
+
+pub(super) fn read_gpus(gpus: Option<&Gpus>) -> Vec<GpuInfo> {
+    let Some(gpus) = gpus else {
+        return Vec::new();
+    };
+    gpus.iter()
+        .enumerate()
+        .map(|(index, g)| {
+            let vendor = g.vendor().unwrap_or("").trim().to_string();
+            let model = g.model().unwrap_or("").trim().to_string();
+            let name = if !model.is_empty() {
+                model
+            } else if !vendor.is_empty() {
+                vendor.clone()
+            } else {
+                format!("Графический процессор {}", index)
+            };
+            let p = g.pci();
+            let pci = if p.domain == 0 && p.bus == 0 && p.device == 0 && p.function == 0 {
+                String::new()
+            } else {
+                format!("{:04x}:{:02x}:{:02x}.{}", p.domain, p.bus, p.device, p.function)
+            };
+            GpuInfo {
+                index,
+                name,
+                vendor,
+                usage: g.usage().filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 100.0)),
+                mem_used: g.used_memory(),
+                mem_total: g.total_memory(),
+                pci,
+            }
+        })
+        .collect()
 }

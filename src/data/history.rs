@@ -47,5 +47,12 @@ pub(super) fn push_sample(hist: &mut History, snap: &Snapshot) {
         push(&mut hist.net_rx[i], n.rx_bps);
         push(&mut hist.net_tx[i], n.tx_bps);
     }
-    push(&mut hist.net_total, snap.nets.iter().map(|n| n.rx_bps).sum());
+    push(&mut hist.net_total, snap.net_total_bps());
+
+    resize_rows(&mut hist.gpu_usage, snap.gpus.len(), 0.0f32);
+    resize_rows(&mut hist.gpu_mem, snap.gpus.len(), 0u64);
+    for (i, g) in snap.gpus.iter().enumerate() {
+        push(&mut hist.gpu_usage[i], g.usage.unwrap_or(0.0));
+        push(&mut hist.gpu_mem[i], g.mem_used.unwrap_or(0));
+    }
 }

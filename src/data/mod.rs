@@ -6,7 +6,7 @@ use crate::win;
 use std::collections::HashSet;
 use std::time::Instant;
 use sysinfo::{
-    CpuRefreshKind, DiskRefreshKind, Disks, MemoryRefreshKind, Networks, RefreshKind, System,
+    CpuRefreshKind, DiskRefreshKind, Disks, Gpus, MemoryRefreshKind, Networks, RefreshKind, System,
 };
 
 pub struct Sampler {
@@ -16,6 +16,7 @@ pub struct Sampler {
     sys: System,
     disks: Option<Disks>,
     networks: Option<Networks>,
+    gpus: Option<Gpus>,
     last: Option<Instant>,
     cpu_base_mhz: u64,
 }
@@ -37,6 +38,7 @@ impl Sampler {
             sys,
             disks: Disks::new_with_refreshed_list().ok(),
             networks: Networks::new_with_refreshed_list().ok(),
+            gpus: Gpus::new_with_refreshed_list().ok(),
             last: None,
             cpu_base_mhz: win::cpu_base_mhz(),
         };
@@ -57,6 +59,9 @@ impl Sampler {
         }
         if let Some(n) = self.networks.as_mut() {
             n.refresh(true);
+        }
+        if let Some(g) = self.gpus.as_mut() {
+            g.refresh(true);
         }
 
         let mut snap = Snapshot::default();
@@ -91,6 +96,7 @@ impl Sampler {
 
         snap.disks = system::read_disks(self.disks.as_ref(), dt);
         snap.nets = system::read_nets(self.networks.as_ref(), dt);
+        snap.gpus = system::read_gpus(self.gpus.as_ref());
 
         snap.total_threads = snap.perf.threads;
         snap.total_handles = snap.perf.handles;
