@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 egui = "0.34"
 egui_software_backend = { version = "0.0.3", features = ["rayon"] }
+sysinfo = "0.40"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
