@@ -6,6 +6,7 @@ pub enum Skin {
     #[default]
     Windows11,
     RustyFiles,
+    Neon,
 }
 
 impl Skin {
@@ -13,6 +14,7 @@ impl Skin {
         match self {
             Skin::Windows11 => "windows11",
             Skin::RustyFiles => "rustyfiles",
+            Skin::Neon => "neon",
         }
     }
 
@@ -20,6 +22,7 @@ impl Skin {
         match s {
             "windows11" => Some(Skin::Windows11),
             "rustyfiles" => Some(Skin::RustyFiles),
+            "neon" => Some(Skin::Neon),
             _ => None,
         }
     }
@@ -28,6 +31,7 @@ impl Skin {
         match self {
             Skin::Windows11 => "Windows 11",
             Skin::RustyFiles => "RustyFiles",
+            Skin::Neon => "Neon",
         }
     }
 }
