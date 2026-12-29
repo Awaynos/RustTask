@@ -73,3 +73,52 @@ pub(super) fn apply_disk_perf(disks: &mut [DiskInfo], perf: &std::collections::H
         }
     }
 }
+
+pub(super) fn read_nets(networks: Option<&Networks>, dt: f64) -> Vec<NetInfo> {
+    let Some(networks) = networks else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (name, data) in networks.iter() {
+        let mut v4 = Vec::new();
+        let mut v6 = Vec::new();
+        for n in data.ip_networks() {
+            match n.addr {
+                IpAddr::V4(a) if !a.is_loopback() => v4.push(a.to_string()),
+                IpAddr::V6(a) if !a.is_loopback() => v6.push(a.to_string()),
+                _ => {}
+            }
+        }
+        if v4.is_empty() {
+            continue;
+        }
+        v4.sort();
+        v4.dedup();
+        v6.sort();
+        v6.dedup();
+        let name = name.to_string_lossy().into_owned();
+        let lower = name.to_lowercase();
+        let is_wifi = lower.contains("wi-fi") || lower.contains("wlan") || lower.contains("wireless");
+        let raw_mac = data.mac_address().0;
+        let mac = if raw_mac == [0; 6] {
+            String::new()
+        } else {
+            raw_mac.iter().map(|b| format!("{:02X}", b)).collect::<Vec<_>>().join(":")
+        };
+        out.push(NetInfo {
+            rx_bps: rate_f(data.received(), dt),
+            tx_bps: rate_f(data.transmitted(), dt),
+            total_rx: data.received(),
+            total_tx: data.transmitted(),
+            mac,
+            ipv4: v4,
+            ipv6: v6,
+            link_speed_bps: data.transmit_link_speed().filter(|&v| v > 0),
+            is_wifi,
+            connected: true,
+            name,
+        });
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out
+}

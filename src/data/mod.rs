@@ -6,7 +6,7 @@ use crate::win;
 use std::collections::HashSet;
 use std::time::Instant;
 use sysinfo::{
-    CpuRefreshKind, DiskRefreshKind, Disks, MemoryRefreshKind, RefreshKind, System,
+    CpuRefreshKind, DiskRefreshKind, Disks, MemoryRefreshKind, Networks, RefreshKind, System,
 };
 
 pub struct Sampler {
@@ -15,6 +15,7 @@ pub struct Sampler {
     pub efficiency: HashSet<u32>,
     sys: System,
     disks: Option<Disks>,
+    networks: Option<Networks>,
     last: Option<Instant>,
     cpu_base_mhz: u64,
 }
@@ -35,6 +36,7 @@ impl Sampler {
             efficiency: HashSet::new(),
             sys,
             disks: Disks::new_with_refreshed_list().ok(),
+            networks: Networks::new_with_refreshed_list().ok(),
             last: None,
             cpu_base_mhz: win::cpu_base_mhz(),
         };
@@ -52,6 +54,9 @@ impl Sampler {
         self.sys.refresh_memory_specifics(MemoryRefreshKind::everything());
         if let Some(d) = self.disks.as_mut() {
             d.refresh_specifics(true, DiskRefreshKind::everything());
+        }
+        if let Some(n) = self.networks.as_mut() {
+            n.refresh(true);
         }
 
         let mut snap = Snapshot::default();
@@ -85,6 +90,7 @@ impl Sampler {
         snap.is_admin = win::is_admin();
 
         snap.disks = system::read_disks(self.disks.as_ref(), dt);
+        snap.nets = system::read_nets(self.networks.as_ref(), dt);
 
         snap.total_threads = snap.perf.threads;
         snap.total_handles = snap.perf.handles;

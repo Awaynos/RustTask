@@ -40,4 +40,12 @@ pub(super) fn push_sample(hist: &mut History, snap: &Snapshot) {
         push(&mut hist.disk_w[i], d.write_bps);
     }
     push(&mut hist.disk_total, snap.disk_total_bps());
+
+    resize_rows(&mut hist.net_rx, snap.nets.len(), 0.0f64);
+    resize_rows(&mut hist.net_tx, snap.nets.len(), 0.0f64);
+    for (i, n) in snap.nets.iter().enumerate() {
+        push(&mut hist.net_rx[i], n.rx_bps);
+        push(&mut hist.net_tx[i], n.tx_bps);
+    }
+    push(&mut hist.net_total, snap.nets.iter().map(|n| n.rx_bps).sum());
 }
