@@ -104,3 +104,15 @@ pub fn draw_chart(painter: &Painter, rect: Rect, p: &Palette, values: &[f32], ma
     }
     painter.add(Shape::line(pts, Stroke::new(opts.stroke_w, color)));
 }
+
+pub fn draw_sparkline(painter: &Painter, rect: Rect, p: &Palette, color: Color32, values: &[f32], max: f32) {
+    draw_chart(
+        painter,
+        rect,
+        p,
+        values,
+        max,
+        color,
+        ChartOpts { frame: false, grid: false, area: true, right_align: true, stroke_w: 1.2, fill_alpha: 36 },
+    );
+}
