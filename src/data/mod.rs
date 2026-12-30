@@ -1,9 +1,10 @@
+mod apphist;
 mod caches;
 mod history;
 mod processes;
 mod system;
 
-use crate::model::{History, Snapshot};
+use crate::model::{AppHistEntry, History, Snapshot};
 use crate::win;
 use caches::Caches;
 use std::collections::HashSet;
@@ -15,6 +16,7 @@ use sysinfo::{
 pub struct Sampler {
     pub snap: Snapshot,
     pub hist: History,
+    pub app_history: Vec<AppHistEntry>,
     pub efficiency: HashSet<u32>,
     sys: System,
     disks: Option<Disks>,
@@ -52,6 +54,7 @@ impl Sampler {
         let mut sampler = Self {
             snap: Snapshot::default(),
             hist: History::default(),
+            app_history: Vec::new(),
             efficiency: HashSet::new(),
             sys,
             disks: Disks::new_with_refreshed_list().ok(),
@@ -141,6 +144,11 @@ impl Sampler {
         snap.sample_ms = t0.elapsed().as_millis() as u64;
 
         history::push_sample(&mut self.hist, &snap);
+        apphist::update(&mut self.app_history, &snap.procs, &mut self.caches.prev_cpu);
         self.snap = snap;
+    }
+
+    pub fn clear_app_history(&mut self) {
+        self.app_history.clear();
     }
 }

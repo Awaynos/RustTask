@@ -10,6 +10,7 @@ const SERVICES_TTL: Duration = Duration::from_secs(10);
 pub(super) struct Caches {
     pub meta: HashMap<String, FileMeta>,
     pub sids: HashMap<String, Option<String>>,
+    pub prev_cpu: HashMap<u32, u64>,
     services: HashMap<u32, String>,
     services_at: Option<Instant>,
 }
