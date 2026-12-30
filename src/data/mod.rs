@@ -1,12 +1,15 @@
+mod caches;
 mod history;
+mod processes;
 mod system;
 
 use crate::model::{History, Snapshot};
 use crate::win;
+use caches::Caches;
 use std::collections::HashSet;
 use std::time::Instant;
 use sysinfo::{
-    CpuRefreshKind, DiskRefreshKind, Disks, Gpus, MemoryRefreshKind, Networks, RefreshKind, System,
+    CpuRefreshKind, DiskRefreshKind, Disks, Gpus, MemoryRefreshKind, Networks, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind,
 };
 
 pub struct Sampler {
@@ -18,8 +21,22 @@ pub struct Sampler {
     networks: Option<Networks>,
     gpus: Option<Gpus>,
     last: Option<Instant>,
+    caches: Caches,
     cpu_base_mhz: u64,
+    win_prefix: String,
     disk_perf: Option<win::DiskPerf>,
+}
+
+fn process_kind() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing()
+        .with_cpu()
+        .with_memory()
+        .with_disk_usage()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_cmd(UpdateKind::OnlyIfNotSet)
+        .with_user(UpdateKind::OnlyIfNotSet)
+        .with_gpu_usage()
+        .with_gpu_memory()
 }
 
 impl Sampler {
@@ -27,7 +44,7 @@ impl Sampler {
         let kind = RefreshKind::nothing()
             .with_cpu(CpuRefreshKind::everything())
             .with_memory(MemoryRefreshKind::everything())
-            ;
+            .with_processes(process_kind());
         let sys = match System::new_with_specifics(kind) {
             Ok(s) => s,
             Err(_) => System::new_with_specifics(RefreshKind::nothing()).unwrap_or_else(|_| unreachable!()),
@@ -41,7 +58,9 @@ impl Sampler {
             networks: Networks::new_with_refreshed_list().ok(),
             gpus: Gpus::new_with_refreshed_list().ok(),
             last: None,
+            caches: Caches::default(),
             cpu_base_mhz: win::cpu_base_mhz(),
+            win_prefix: processes::win_prefix(),
             disk_perf: win::DiskPerf::new(),
         };
         sampler.refresh();
@@ -56,6 +75,7 @@ impl Sampler {
 
         self.sys.refresh_cpu_specifics(CpuRefreshKind::everything());
         self.sys.refresh_memory_specifics(MemoryRefreshKind::everything());
+        self.sys.refresh_processes_specifics(ProcessesToUpdate::All, true, process_kind());
         if let Some(d) = self.disks.as_mut() {
             d.refresh_specifics(true, DiskRefreshKind::everything());
         }
@@ -106,6 +126,16 @@ impl Sampler {
         snap.nets = system::read_nets(self.networks.as_ref(), dt);
         snap.gpus = system::read_gpus(self.gpus.as_ref());
 
+        let windows = win::enum_visible_windows();
+        let ctx = processes::BuildCtx {
+            windows: &windows,
+            efficiency: &self.efficiency,
+            dt,
+            logical: snap.cores_logical as f32,
+            win_prefix: &self.win_prefix,
+        };
+        snap.procs = processes::build_procs(&self.sys, &mut self.caches, &ctx);
+        snap.total_procs = snap.procs.len();
         snap.total_threads = snap.perf.threads;
         snap.total_handles = snap.perf.handles;
         snap.sample_ms = t0.elapsed().as_millis() as u64;
