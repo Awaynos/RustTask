@@ -1,8 +1,10 @@
 mod buttons;
 mod icons;
+mod menu;
 
 pub use buttons::{button, icon_button, ButtonStyle};
 pub use icons::{draw_icon, Icon};
+pub use menu::{draw_badge, draw_pill, menu_frame, menu_item, popup_menu, MenuEntry, MenuResult};
 
 pub(crate) use buttons::{button_ex, button_width};
 
