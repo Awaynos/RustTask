@@ -1,6 +1,10 @@
+mod buttons;
 mod icons;
 
+pub use buttons::{button, icon_button, ButtonStyle};
 pub use icons::{draw_icon, Icon};
+
+pub(crate) use buttons::{button_ex, button_width};
 
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{Color32, FontId, Galley, Painter};
