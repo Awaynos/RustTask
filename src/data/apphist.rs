@@ -25,7 +25,7 @@ pub(super) fn update(history: &mut Vec<AppHistEntry>, procs: &[ProcInfo], prev_c
             continue;
         }
         let delta = match prev_cpu.get(&p.pid) {
-            Some(&old) => old.saturating_sub(p.cpu_time_ms),
+            Some(&old) => p.cpu_time_ms.saturating_sub(old),
             None => 0,
         };
         let slot = aggs.entry(key).or_insert(Agg { cpu_delta: 0, mem: 0, count: 0 });
@@ -64,7 +64,7 @@ pub(super) fn update(history: &mut Vec<AppHistEntry>, procs: &[ProcInfo], prev_c
     }
 
     for e in history.iter_mut() {
-        if !apps.contains_key(&e.name.to_lowercase()) {
+        if !apps.contains_key(&e.exe.to_lowercase()) {
             e.processes = 0;
             e.last_memory = 0;
         }

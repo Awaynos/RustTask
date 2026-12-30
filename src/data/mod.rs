@@ -128,6 +128,7 @@ impl Sampler {
         }
         snap.nets = system::read_nets(self.networks.as_ref(), dt);
         snap.gpus = system::read_gpus(self.gpus.as_ref());
+        snap.sessions = win::enum_sessions();
 
         let windows = win::enum_visible_windows();
         let ctx = processes::BuildCtx {
@@ -145,7 +146,22 @@ impl Sampler {
 
         history::push_sample(&mut self.hist, &snap);
         apphist::update(&mut self.app_history, &snap.procs, &mut self.caches.prev_cpu);
+        let alive: HashSet<u32> = snap.procs.iter().map(|p| p.pid).collect();
+        self.efficiency.retain(|pid| alive.contains(pid));
         self.snap = snap;
+    }
+
+    pub fn set_efficiency(&mut self, pid: u32, on: bool) -> Result<(), String> {
+        win::set_efficiency(pid, on)?;
+        if on {
+            self.efficiency.insert(pid);
+        } else {
+            self.efficiency.remove(&pid);
+        }
+        if let Some(p) = self.snap.procs.iter_mut().find(|p| p.pid == pid) {
+            p.efficiency = on && !p.protected;
+        }
+        Ok(())
     }
 
     pub fn clear_app_history(&mut self) {
