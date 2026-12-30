@@ -1,0 +1,14 @@
+mod icons;
+
+pub use icons::{draw_icon, Icon};
+
+use egui::text::{LayoutJob, TextFormat, TextWrapping};
+use egui::{Color32, FontId, Galley, Painter};
+use std::sync::Arc;
+
+pub(crate) fn trunc_galley(painter: &Painter, text: &str, font: FontId, color: Color32, max_w: f32) -> Arc<Galley> {
+    let mut job = LayoutJob::default();
+    job.append(text, 0.0, TextFormat { font_id: font, color, ..Default::default() });
+    job.wrap = TextWrapping::truncate_at_width(max_w.max(0.0));
+    painter.layout_job(job)
+}
