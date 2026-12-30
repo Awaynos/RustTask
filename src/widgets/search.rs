@@ -7,7 +7,7 @@ pub fn search_field_id(id_salt: &str) -> Id {
 }
 
 pub fn search_focused(ui: &Ui, id_salt: &str) -> bool {
-    ui.memory(|m| m.has_focus(Id::new(id_salt)))
+    ui.memory(|m| m.has_focus(search_field_id(id_salt)))
 }
 
 pub fn search_box(ui: &mut Ui, rect: Rect, text: &mut String, hint: &str, p: &Palette, id_salt: &str) -> bool {
@@ -35,7 +35,7 @@ pub fn search_box_focus(
     // клик по padding'у поля тоже фокусирует TextEdit
     let hit = ui.interact(rect, Id::new(id_salt).with("hit"), Sense::click());
     let show_clear = !text.is_empty();
-    let clear_rect = Rect::from_center_size(Pos2::new(rect.left() + 18.0, rect.center().y), Vec2::splat(22.0));
+    let clear_rect = Rect::from_center_size(Pos2::new(rect.right() - 18.0, rect.center().y), Vec2::splat(22.0));
     let mut clear_hovered = false;
     let mut clear_clicked = false;
     if show_clear {
@@ -52,7 +52,7 @@ pub fn search_box_focus(
     }
 
     let left = rect.left() + 32.0;
-    let right = if show_clear { rect.right() - 10.0 } else { rect.right() - 32.0 };
+    let right = if show_clear { rect.right() - 32.0 } else { rect.right() - 10.0 };
     let inner = Rect::from_min_max(Pos2::new(left, rect.top() + 1.0), Pos2::new(right, rect.bottom() - 1.0));
     let mut focused = want_focus;
     ui.scope_builder(
@@ -91,7 +91,7 @@ pub fn search_box_focus(
     );
 
     // фокус запрашиваем после TextEdit, иначе он сам сбрасывает его как клик «мимо»
-    if hit.clicked() {
+    if hit.clicked() || clear_clicked {
         ui.memory_mut(|m| m.request_focus(edit_id));
         focused = true;
     }
@@ -104,10 +104,10 @@ pub fn search_box_focus(
         let col = if clear_hovered { p.text } else { p.text_tertiary };
         draw_icon(&painter, Icon::Close, clear_rect.center(), 10.0, col, 1.5);
     }
-    let border = if focused { p.border } else { p.accent };
+    let border = if focused { p.accent } else { p.border };
     painter.rect_stroke(rect, radius, Stroke::new(1.0_f32, border), StrokeKind::Inside);
     if focused {
-        let line = Rect::from_min_max(Pos2::new(rect.left() + 6.0, rect.top() + 0.5), Pos2::new(rect.right() - 6.0, rect.top() + 2.5));
+        let line = Rect::from_min_max(Pos2::new(rect.left() + 6.0, rect.bottom() - 2.5), Pos2::new(rect.right() - 6.0, rect.bottom() - 0.5));
         painter.rect_filled(line, CornerRadius::same(1), p.accent);
     }
     changed
