@@ -19,6 +19,7 @@ pub struct Sampler {
     gpus: Option<Gpus>,
     last: Option<Instant>,
     cpu_base_mhz: u64,
+    disk_perf: Option<win::DiskPerf>,
 }
 
 impl Sampler {
@@ -41,6 +42,7 @@ impl Sampler {
             gpus: Gpus::new_with_refreshed_list().ok(),
             last: None,
             cpu_base_mhz: win::cpu_base_mhz(),
+            disk_perf: win::DiskPerf::new(),
         };
         sampler.refresh();
         sampler
@@ -95,6 +97,12 @@ impl Sampler {
         snap.is_admin = win::is_admin();
 
         snap.disks = system::read_disks(self.disks.as_ref(), dt);
+        if let Some(perf) = self.disk_perf.as_mut() {
+            let map = perf.collect();
+            if !map.is_empty() {
+                system::apply_disk_perf(&mut snap.disks, &map);
+            }
+        }
         snap.nets = system::read_nets(self.networks.as_ref(), dt);
         snap.gpus = system::read_gpus(self.gpus.as_ref());
 
