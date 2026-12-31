@@ -218,3 +218,98 @@ pub fn scrollbar(ui: &Ui, p: &Palette, track: Rect, offset: f32, content_h: f32,
     let r = Rect::from_min_max(pos2(track.right() - 6.0, y), pos2(track.right(), y + thumb_h));
     ui.painter().rect_filled(r, CornerRadius::same(3), p.scroll_thumb);
 }
+
+pub struct MenuItem<'a> {
+    pub label: &'a str,
+    pub icon: Option<Icon>,
+    pub enabled: bool,
+    pub danger: bool,
+    pub sep_before: bool,
+}
+
+pub enum MenuHit {
+    None,
+    Clicked(usize),
+    Dismissed,
+}
+
+pub fn context_menu(ui: &mut Ui, bounds: Rect, p: &Palette, pos: Pos2, items: &[MenuItem]) -> MenuHit {
+    if items.is_empty() {
+        return MenuHit::Dismissed;
+    }
+    let item_h = 30.0;
+    let pad = 4.0;
+    let sep_h = 9.0;
+    let width = 248.0;
+    let mut h = pad * 2.0;
+    for (i, it) in items.iter().enumerate() {
+        if i > 0 && it.sep_before {
+            h += sep_h;
+        }
+        h += item_h;
+    }
+    let mut x = pos.x;
+    let mut y = pos.y;
+    if x + width > bounds.right() - 4.0 {
+        x = bounds.right() - 4.0 - width;
+    }
+    if x < bounds.left() + 4.0 {
+        x = bounds.left() + 4.0;
+    }
+    if y + h > bounds.bottom() - 4.0 {
+        y = bounds.bottom() - 4.0 - h;
+    }
+    if y < bounds.top() + 4.0 {
+        y = bounds.top() + 4.0;
+    }
+    let rect = Rect::from_min_size(pos2(x, y), vec2(width, h));
+    {
+        let painter = ui.painter().with_clip_rect(bounds);
+        painter.rect_filled(rect.translate(vec2(0.0, 3.0)).expand(1.0), CornerRadius::same(9), p.shadow);
+        painter.rect_filled(rect, CornerRadius::same(8), p.bg_card);
+        painter.rect_stroke(rect, CornerRadius::same(8), Stroke::new(1.0_f32, p.border_strong), StrokeKind::Inside);
+    }
+    let mut cy = rect.top() + pad;
+    let mut clicked = None;
+    for (i, it) in items.iter().enumerate() {
+        if i > 0 && it.sep_before {
+            let ly = cy + sep_h / 2.0;
+            ui.painter().hline(rect.left() + 8.0..=rect.right() - 8.0, ly, Stroke::new(1.0_f32, p.divider));
+            cy += sep_h;
+        }
+        let ir = Rect::from_min_size(pos2(rect.left() + 4.0, cy), vec2(width - 8.0, item_h));
+        if widgets::menu_item(ui, ir, it.label, it.icon, p, it.enabled, it.danger) {
+            clicked = Some(i);
+        }
+        cy += item_h;
+    }
+    if let Some(i) = clicked {
+        return MenuHit::Clicked(i);
+    }
+    if ui.input(|i| i.pointer.any_click()) {
+        let inside = ui.input(|i| i.pointer.latest_pos()).map_or(false, |q| rect.contains(q));
+        if !inside {
+            return MenuHit::Dismissed;
+        }
+    }
+    MenuHit::None
+}
+
+pub fn detail_header(ui: &Ui, rect: Rect, p: &Palette, title: &str, subtitle: &str) -> Rect {
+    let painter = ui.painter();
+    let t = truncate(ui, title, &f_semi(22.0), rect.width());
+    painter.text(pos2(rect.left(), rect.top() + 16.0), Align2::LEFT_CENTER, t, f_semi(22.0), p.text);
+    let s = truncate(ui, subtitle, &f_reg(13.0), rect.width());
+    painter.text(pos2(rect.left(), rect.top() + 42.0), Align2::LEFT_CENTER, s, f_reg(13.0), p.text_secondary);
+    Rect::from_min_max(pos2(rect.left(), rect.top() + 64.0), rect.max)
+}
+
+pub fn chart(ui: &Ui, rect: Rect, p: &Palette, values: &[f32], max: f32, color: Color32, label: &str) {
+    if rect.width() < 8.0 || rect.height() < 8.0 {
+        return;
+    }
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    widgets::draw_chart(&painter, rect, p, values, max, color, ChartOpts::default());
+    let t = truncate(ui, label, &f_reg(11.0), (rect.width() - 16.0).max(0.0));
+    painter.text(pos2(rect.right() - 8.0, rect.top() + 7.0), Align2::RIGHT_TOP, t, f_reg(11.0), p.text_tertiary);
+}

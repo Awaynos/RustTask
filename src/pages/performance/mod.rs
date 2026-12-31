@@ -4,6 +4,7 @@ use crate::model::{History, Snapshot};
 use crate::theme::Palette;
 
 pub mod common;
+pub mod stats;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum PerfSel {
