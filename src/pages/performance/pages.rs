@@ -68,3 +68,65 @@ pub fn mem(ui: &mut Ui, rect: Rect, p: &Palette, snap: &Snapshot, hist: &History
     ];
     simple_page(ui, body, p, &values, max, p.mem, &label, &items, 0.62, false);
 }
+
+pub fn disk(ui: &mut Ui, rect: Rect, p: &Palette, snap: &Snapshot, hist: &History, i: usize) {
+    let Some(d) = snap.disks.get(i) else {
+        return;
+    };
+    let title = d.title_ru();
+    let mut parts: Vec<String> = Vec::new();
+    if !d.kind.trim().is_empty() {
+        parts.push(d.kind.clone());
+    }
+    if !d.fs.trim().is_empty() {
+        parts.push(d.fs.clone());
+    }
+    if !d.letter.trim().is_empty() {
+        parts.push(d.letter.clone());
+    }
+    let sub = if parts.is_empty() { "—".to_string() } else { parts.join(" · ") };
+    let body = common::detail_header(ui, rect, p, &title, &sub);
+
+    let r = hist.disk_r.get(i).map(|v| v.as_slice()).unwrap_or(&[]);
+    let w = hist.disk_w.get(i).map(|v| v.as_slice()).unwrap_or(&[]);
+    let n = r.len().max(w.len());
+    let mut values = Vec::with_capacity(n);
+    let mut mx = 0.0f32;
+    for k in 0..n {
+        let rb = r.get(k).copied().unwrap_or(0);
+        let wb = w.get(k).copied().unwrap_or(0);
+        let v = rb.saturating_add(wb) as f32 / 1_048_576.0;
+        if v > mx {
+            mx = v;
+        }
+        values.push(v);
+    }
+    let max = (mx * 1.15).max(1.0);
+    let label = fmt_rate_disk(d.read_bps.saturating_add(d.write_bps));
+    let volume = if !d.label.trim().is_empty() {
+        d.label.clone()
+    } else if !d.mount.trim().is_empty() {
+        d.mount.clone()
+    } else if !d.letter.trim().is_empty() {
+        d.letter.clone()
+    } else {
+        "—".into()
+    };
+    let active = d.active_pct.map(fmt_pct).unwrap_or_else(|| "—".to_string());
+    let response = d
+        .avg_response_ms
+        .map(|ms| format!("{} мс", fmt_dec(ms as f64, if ms < 10.0 { 1 } else { 0 })))
+        .unwrap_or_else(|| "—".to_string());
+    let items = vec![
+        ("Активное время", active),
+        ("Среднее время отклика", response),
+        ("Чтение", fmt_rate_disk(d.read_bps)),
+        ("Запись", fmt_rate_disk(d.write_bps)),
+        ("Ёмкость", fmt_gb(d.total)),
+        ("Свободно", fmt_gb(d.avail)),
+        ("Тип", if d.kind.trim().is_empty() { "—".into() } else { d.kind.clone() }),
+        ("Файловая система", if d.fs.trim().is_empty() { "—".into() } else { d.fs.clone() }),
+        ("Том", volume),
+    ];
+    simple_page(ui, body, p, &values, max, p.disk, &label, &items, 0.5, false);
+}
