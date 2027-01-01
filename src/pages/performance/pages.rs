@@ -130,3 +130,46 @@ pub fn disk(ui: &mut Ui, rect: Rect, p: &Palette, snap: &Snapshot, hist: &Histor
     ];
     simple_page(ui, body, p, &values, max, p.disk, &label, &items, 0.5, false);
 }
+
+pub fn net(ui: &mut Ui, rect: Rect, p: &Palette, snap: &Snapshot, hist: &History, i: usize) {
+    let Some(n) = snap.nets.get(i) else {
+        return;
+    };
+    let title = if n.name.trim().is_empty() { format!("Сеть {}", i + 1) } else { n.name.clone() };
+    let sub = if n.is_wifi { "Wi-Fi".to_string() } else { "Ethernet".to_string() };
+    let body = common::detail_header(ui, rect, p, &title, &sub);
+
+    let rx = hist.net_rx.get(i).map(|v| v.as_slice()).unwrap_or(&[]);
+    let tx = hist.net_tx.get(i).map(|v| v.as_slice()).unwrap_or(&[]);
+    let len = rx.len().max(tx.len());
+    let mut values = Vec::with_capacity(len);
+    let mut mx = 0.0f32;
+    for k in 0..len {
+        let a = rx.get(k).copied().unwrap_or(0.0);
+        let b = tx.get(k).copied().unwrap_or(0.0);
+        let v = ((a + b) * 8.0 / 1_000_000.0) as f32;
+        if v > mx {
+            mx = v;
+        }
+        values.push(v);
+    }
+    let max = (mx * 1.15).max(1.0);
+    let label = fmt_rate_net(n.rx_bps + n.tx_bps);
+    let link = n
+        .link_speed_bps
+        .filter(|s| *s > 0)
+        .map(|s| fmt_rate_net(s as f64 / 8.0))
+        .unwrap_or_else(|| "—".into());
+    let ipv4 = if n.ipv4.is_empty() { "—".to_string() } else { n.ipv4.join(", ") };
+    let ipv6 = n.ipv6.first().cloned().unwrap_or_else(|| "—".to_string());
+    let items = vec![
+        ("Отправка", fmt_rate_net(n.tx_bps)),
+        ("Приём", fmt_rate_net(n.rx_bps)),
+        ("Адаптер", if n.name.trim().is_empty() { "—".into() } else { n.name.clone() }),
+        ("Скорость канала", link),
+        ("IPv4", ipv4),
+        ("IPv6", ipv6),
+        ("MAC", if n.mac.trim().is_empty() { "—".into() } else { n.mac.clone() }),
+    ];
+    simple_page(ui, body, p, &values, max, p.net, &label, &items, 0.48, false);
+}
