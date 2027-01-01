@@ -23,7 +23,7 @@ struct Card {
 
 fn auto_max(values: &[f32]) -> f32 {
     let mx = values.iter().copied().fold(0.0f32, f32::max);
-    mx * 1.15
+    (mx * 1.15).max(1.0)
 }
 
 fn build_cards(snap: &Snapshot, hist: &History, p: &Palette) -> Vec<Card> {
@@ -74,7 +74,7 @@ fn build_cards(snap: &Snapshot, hist: &History, p: &Palette) -> Vec<Card> {
         for k in 0..len {
             let a = rx.get(k).copied().unwrap_or(0.0);
             let b = tx.get(k).copied().unwrap_or(0.0);
-            vals.push(((a + b) * 8.0 / 1_048_576.0) as f32);
+            vals.push(((a + b) * 8.0 / 1_000_000.0) as f32);
         }
         let max = auto_max(&vals);
         let title = if n.name.trim().is_empty() { format!("Сеть {}", i + 1) } else { n.name.clone() };

@@ -6,6 +6,7 @@ use crate::theme::Palette;
 pub mod cards;
 pub mod common;
 pub mod cpu;
+pub mod pages;
 pub mod stats;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
