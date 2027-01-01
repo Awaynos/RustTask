@@ -39,3 +39,24 @@ impl PerfState {
         }
     }
 }
+
+pub fn show(ui: &mut Ui, rect: Rect, p: &Palette, snap: &Snapshot, hist: &History, st: &mut PerfState) {
+    st.fix(snap);
+    common::draw_title(ui, rect, p, "Производительность");
+    let content = Rect::from_min_max(
+        pos2(rect.left() + common::PAD, rect.top() + common::ROW1_H + 2.0),
+        pos2(rect.right() - common::PAD, rect.bottom() - 18.0),
+    );
+    let cards_w = 250.0;
+    let left = Rect::from_min_max(content.min, pos2(content.left() + cards_w, content.bottom()));
+    let right = Rect::from_min_max(pos2(left.right() + 20.0, content.top()), content.max);
+    let sel = cards::draw(ui, left, p, snap, hist, st);
+    st.selected = sel;
+    match sel {
+        PerfSel::Cpu => cpu::draw(ui, right, p, snap, hist, &mut st.detail_scroll),
+        PerfSel::Mem => pages::mem(ui, right, p, snap, hist),
+        PerfSel::Disk(i) => pages::disk(ui, right, p, snap, hist, i),
+        PerfSel::Net(i) => pages::net(ui, right, p, snap, hist, i),
+        PerfSel::Gpu(i) => pages::gpu(ui, right, p, snap, hist, i),
+    }
+}

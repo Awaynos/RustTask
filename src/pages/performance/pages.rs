@@ -173,3 +173,23 @@ pub fn net(ui: &mut Ui, rect: Rect, p: &Palette, snap: &Snapshot, hist: &History
     ];
     simple_page(ui, body, p, &values, max, p.net, &label, &items, 0.48, false);
 }
+
+pub fn gpu(ui: &mut Ui, rect: Rect, p: &Palette, snap: &Snapshot, hist: &History, i: usize) {
+    let Some(g) = snap.gpus.get(i) else {
+        return;
+    };
+    let title = if g.name.trim().is_empty() { g.title_ru() } else { g.name.clone() };
+    let sub = if g.vendor.trim().is_empty() { g.title_ru() } else { g.vendor.clone() };
+    let body = common::detail_header(ui, rect, p, &title, &sub);
+
+    let values = hist.gpu_usage.get(i).cloned().unwrap_or_default();
+    let label = g.usage.map(fmt_pct).unwrap_or_else(|| "—".to_string());
+    let items = vec![
+        ("Использование", g.usage.map(fmt_pct).unwrap_or_else(|| "—".into())),
+        ("Выделенная память", g.mem_used.map(fmt_gb).unwrap_or_else(|| "—".into())),
+        ("Всего памяти", g.mem_total.map(fmt_gb).unwrap_or_else(|| "—".into())),
+        ("Модель", if g.name.trim().is_empty() { "—".into() } else { g.name.clone() }),
+        ("Производитель", if g.vendor.trim().is_empty() { "—".into() } else { g.vendor.clone() }),
+    ];
+    simple_page(ui, body, p, &values, 100.0, p.gpu, &label, &items, 0.48, true);
+}
