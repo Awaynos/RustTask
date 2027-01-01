@@ -3,6 +3,7 @@ use egui::{pos2, Rect, Ui};
 use crate::model::{History, Snapshot};
 use crate::theme::Palette;
 
+pub mod cards;
 pub mod common;
 pub mod cpu;
 pub mod stats;
