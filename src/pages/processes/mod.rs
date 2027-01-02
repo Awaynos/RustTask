@@ -1,5 +1,6 @@
 mod rows;
 mod table;
+mod toolbar;
 
 use crate::icons::IconCache;
 use crate::model::{GroupKind, ProcInfo, Snapshot};
